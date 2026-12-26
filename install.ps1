@@ -18,7 +18,7 @@
 
   Usage:
     # A) one-liner — clones to a temp dir and installs into the CURRENT directory:
-    irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
+    irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
 
     # B) from a clone of this repo:
     powershell -ExecutionPolicy Bypass -File install.ps1                 # target = parent of the clone
@@ -34,7 +34,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false, $true
-$RepoUrl = 'https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills'
+$RepoUrl = 'https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills'
 $StartLocation = (Get-Location).ProviderPath
 
 # Resolve the source (this repo) and whether we must clone it. Running from a
@@ -114,11 +114,10 @@ function Copy-DirectoryContents {
 # file. Keep it identical to the block in install.sh.
 $NmtRules = @'
 Next Move Theory (NMT) skills are installed in this project.
-
-- Methodology source of truth: ./Next-Move-Theory-Canon/ — for product/strategy work always prefer it over generic Jobs To Be Done knowledge (the definitions differ substantially).
-- New here? Start with /nmt-chat — it routes you to the right skill.
-- Skill outputs go to Skills-Results/ (path configurable per run).
-- Full guide + updates & telemetry policy: ./NextMoveTheory-README.md
+- For product work use the relevant sources in ./Next-Move-Theory-Canon/.
+- For NMT tasks, use the named skill or choose one from ./INDEX_PATH/NMT-INDEX.md. Open only that SKILL.md and the references for the current step.
+- Default output folder is Skills-Results/.
+- For setup, updates and telemetry see ./NextMoveTheory-README.md.
 '@
 
 function Update-RulesFile {
@@ -132,7 +131,8 @@ function Update-RulesFile {
     # the long block older versions of this installer wrote) is kept byte-for-byte.
     $start = '<!-- Next-Move-Theory-Rules:start -->'
     $end = '<!-- Next-Move-Theory-Rules:end -->'
-    $rules = $NmtRules.Replace("`r`n", "`n").TrimEnd()
+    $indexPath = if ($Name -eq 'CLAUDE.md') { '.claude/skills' } else { '.agents/skills' }
+    $rules = $NmtRules.Replace('INDEX_PATH', $indexPath).Replace("`r`n", "`n").TrimEnd()
     $block = "$start`n$rules`n$end`n"
     $targetFile = Join-Path $TargetRoot $Name
 
@@ -204,7 +204,7 @@ if (Test-Path -LiteralPath $changelog -PathType Leaf) {
                 "# Safe to keep, not safe to lose: delete it and update notices simply stop —",
                 "# nothing breaks, but you can silently fall behind on new canon + skills.",
                 "# It's only a few bytes. Refresh everything (including this file) with /nmt-update, or:",
-                "#   irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex",
+                "#   irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex",
                 "# The line below is the installed version — don't edit it.",
                 "$ver"
             )
@@ -271,9 +271,9 @@ $tail = @'
   Update anytime - safe & idempotent (refreshes canon, skills, and rules in
   place; leaves your own files untouched). Run /nmt-update, or re-run the
   installer from your project root:
-      irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
+      irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
 
-  Free & open:   https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills
+  Free & open:   https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills
   New releases:  subscribe at https://nextmovetheory.com
 '@
 Write-Host $tail

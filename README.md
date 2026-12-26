@@ -5,7 +5,7 @@
 > **Advanced JTBD — v3.4 · stable.** The proven foundation.
 > **Next Move Theory — v0.6 · in active development** — integrating AJTBD with Riskiest Assumption Test, ABCDX Segmentation, Theory of Constraints, and Unit Economics into one operational system. Forming in the open — track it to 1.0. ([changelog](https://nextmovetheory.com/changelog))
 
-This repository holds the open canon (the methodology, written as theses) and a set of Claude Code skills that run it. It's written for the people who decide *what to build*: founders, indie hackers, product managers, and product marketers. The methodology and the skills are by Ivan Zamesin ([X](https://x.com/zamesin) · [LinkedIn](https://www.linkedin.com/in/ivan-zamesin/)).
+This repository holds the open canon (the methodology, written as theses) and a set of Claude Code and Codex skills that run it. It's written for the people who decide *what to build*: founders, indie hackers, product managers, and product marketers. The methodology and the skills are by Ivan Zamesin ([X](https://x.com/zamesin) · [LinkedIn](https://www.linkedin.com/in/ivan-zamesin/)).
 
 ---
 
@@ -103,6 +103,14 @@ If you build, market, or decide the direction of a product, this is for you. You
 
 ## The skills
 
+### Progressive disclosure
+
+Use the [Codex index](Skills/codex/NMT-INDEX.md) or [Claude Code index](Skills/claude/NMT-INDEX.md) to choose a skill by outcome. Each entry links to the instructions for one command. The indexes install at `.agents/skills/NMT-INDEX.md` and `.claude/skills/NMT-INDEX.md` respectively.
+
+A named command skips the index. Open its `SKILL.md`, then follow the links for the current step only. For example, a Quick market research run starts with intake and skips the Deep research instructions. A chat answer can recommend a PRD without opening the PRD template. Complete reports still require their applicable canon readings and quality checks.
+
+### Available commands
+
 The `Skills/` directory holds the skills that run the methodology for you — a `claude/` tree for **Claude Code** (invoke with `/nmt-…`) and a `codex/` tree for **OpenAI Codex** (invoke with `$nmt-…`). Each skill reads the canon at runtime, so its output is grounded in *this* methodology, not the generic JTBD an LLM would otherwise reach for. The two trees carry the same methodology; the Codex copy only swaps Claude-specific mechanics (structured questions, parallel sub-agents) for their Codex equivalents.
 
 | Skill | What it does |
@@ -133,24 +141,26 @@ All seven are **user-invocable** — in Claude Code as `/nmt-chat`, `/nmt-diagno
 
 ### Install into your project
 
+This fork adds progressive disclosure to [Ivan Zamesin’s original project](https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills). The commands below and `nmt-update` use the `main` branch of **SergeySdv/Next-Move-Theory-Canon-and-Skills** so that updates retain this layout.
+
 Install the canon + skills **into the root of your existing project** (the folder you run your agent from) with **one command**:
 
 **macOS / Linux:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex
 ```
 
 Or clone the repo first and run the installer from the clone:
 
 ```powershell
-git clone https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills
+git clone https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills
 powershell -ExecutionPolicy Bypass -File Next-Move-Theory-Canon-and-Skills\install.ps1 -Target .
 ```
 
@@ -191,7 +201,7 @@ $nmt-diagnose            # Codex — same skill
 The installer enforces these rules: everything lands in the **project root**; `.claude`/`.agents`/canon are never nested inside one another; the **Claude** skills go inside `.claude/skills/` and the **Codex** skills inside `.agents/skills/` (never a standalone top-level `Skills/`); the canon folder keeps the exact name `Next-Move-Theory-Canon` (skills read it by that relative path); the rules are injected **between markers** into your existing `CLAUDE.md`/`AGENTS.md` (not a separate file, not overwriting your content); the README is copied in renamed; and re-running is idempotent. The equivalent by hand:
 
 ```bash
-SRC=$(mktemp -d) && git clone --depth 1 https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills.git "$SRC"
+SRC=$(mktemp -d) && git clone --depth 1 https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills.git "$SRC"
 rm -rf ./Next-Move-Theory-Canon && cp -r "$SRC/Next-Move-Theory-Canon" ./Next-Move-Theory-Canon
 mkdir -p .claude/skills .agents/skills
 cp -r "$SRC"/Skills/claude/. .claude/skills/   # Claude Code copy
@@ -213,7 +223,7 @@ rm -rf "$SRC"
 
 **The purpose is to improve the skills** — to see which of them people actually run and how many are on an old version, so effort goes where it's used.
 
-**Updates themselves download from the public GitHub repo**, [`zamesin/Next-Move-Theory-Canon-and-Skills`](https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills) — never from anywhere else. The version check and the download are separate things; the check only tells you a newer version exists.
+**Updates download from [this fork](https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills).** The optional version notice tracks upstream releases. A newer release may appear there before it reaches this fork. The updater reads this fork’s changelog before reinstalling.
 
 **How to disable it.** Any one of these turns the check off completely:
 
@@ -227,11 +237,9 @@ rm -rf "$SRC"
 
 ## Make your AI agent methodology-aware
 
-This repo also ships **[`CLAUDE.md`](CLAUDE.md)** and **[`AGENTS.md`](AGENTS.md)**, a compact rules file that teaches a coding agent (Claude Code, Codex, Cursor, and others) to do product work with *this* methodology instead of the generic, often-wrong Jobs To Be Done in its training data.
+In a checkout, [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) point to the appropriate skill index. The [methodology primer and canon map](Skills/PRIMER.md) is available separately for work outside a skill.
 
-- **What it is** — the non-negotiable theses (what a Job is, what value is, how to segment) plus a routing table that tells the agent *which canon file to read* for a given task, so it avoids the common JTBD mistakes.
-- **What the installer writes into your project** — a **short pointer block**, five lines, between `<!-- Next-Move-Theory-Rules:start -->` … `<!-- Next-Move-Theory-Rules:end -->` markers in your `CLAUDE.md` (Claude Code) and `AGENTS.md` (Codex and most other agents). It names the canon as the source of truth, points at `/nmt-chat`, and links the full guide. Your rules file stays yours: the installer only ever replaces what sits *between* the markers, and updates refresh just that region. The full primer stays here in the repo — read it, or paste the parts you want into your own rules.
-- **Why the block is small** — every line in a rules file is read on every turn in every project. The canon is the deep source; the rules file just has to send the agent there instead of letting it pattern-match to generic JTBD.
+The installer puts a short pointer to the matching **installed** index and canon between `<!-- Next-Move-Theory-Rules:start -->` and `<!-- Next-Move-Theory-Rules:end -->`. Reinstalling refreshes that block and keeps your surrounding project rules.
 
 ---
 

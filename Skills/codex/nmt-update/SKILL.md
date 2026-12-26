@@ -1,30 +1,20 @@
 ---
 name: nmt-update
-description: >-
-  Update an installed Next Move Theory setup to the latest published canon +
-  skills by re-running the official one-command installer straight from the
-  public GitHub repo (zamesin/Next-Move-Theory-Canon-and-Skills, branch main).
-  It refreshes the canon, the nmt-* skills (both Codex and Claude), the marked
-  rules block in AGENTS.md / CLAUDE.md, and the README in place. Idempotent and
-  safe: it never touches your own files and never deletes unrelated skills. Use
-  when the user says "update NMT", "update the skills", "get the latest canon",
-  runs $nmt-update, or when another skill reports that a newer version is
-  available. Defaults to English.
-user-invocable: true
+description: Refresh installed Next Move Theory skills, canon and project rules when the user requests an NMT update.
 ---
 
 # nmt-update — update to the latest canon + skills
 
-Re-runs the official Next Move Theory installer from the **project root**. The
+Re-runs the Next Move Theory installer for this fork from the **project root**. The
 installer clones the public repo
-(`zamesin/Next-Move-Theory-Canon-and-Skills`, branch `main`) and refreshes,
+(`SergeySdv/Next-Move-Theory-Canon-and-Skills`, branch `main`) and refreshes,
 **in place**:
 
 - `Next-Move-Theory-Canon/` — the canon
 - `.agents/skills/nmt-*` — Codex skills (invoke with `$nmt-…`)
 - `.claude/skills/nmt-*` — Claude skills (invoke with `/nmt-…`)
 - the `<!-- Next-Move-Theory-Rules:start … end -->` block in `AGENTS.md` and `CLAUDE.md`
-- `NextMoveTheory-README.md`
+- the `NMT-INDEX.md` in each skills directory and `NextMoveTheory-README.md`
 
 It is **idempotent and safe** — it replaces the canon, skills, marked rules
 block, and README in place, leaves your own files untouched (including anything
@@ -48,7 +38,7 @@ the public GitHub repo.
    GitHub repo:
    ```bash
    installed="$(grep -m1 -E '^[0-9]' .nmt-version 2>/dev/null)"
-   latest="$(curl -fsSL --max-time 3 https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/CHANGELOG.md 2>/dev/null \
+   latest="$(curl -fsSL --max-time 3 https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/CHANGELOG.md 2>/dev/null \
      | grep -m1 -E '^##[[:space:]]+[0-9]' | sed -E 's/^##[[:space:]]+([^[:space:]]+).*/\1/')"
    echo "installed=${installed:-unknown} latest=${latest:-unknown}"
    ```
@@ -58,9 +48,9 @@ the public GitHub repo.
    and still run the install (it is idempotent, and it repairs a partial one).
 3. **Run the installer** from that directory:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
    ```
-   (Windows / PowerShell: `irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex`.)
+   (Windows / PowerShell: `irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex`.)
 4. **Report what changed.** Show the installer's final summary. If the project is
    a git repo, run `git status --short` and list which canon files / skill folders
    were added or modified so the user sees exactly what the update pulled in. If
@@ -74,7 +64,7 @@ the public GitHub repo.
 
 - **Best-effort.** The installer needs `curl` and `git`. If either is missing,
   tell the user to install it, or to install by hand from
-  https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills (clone the repo
+  https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills (clone the repo
   and run `bash install.sh --target <your-project-root>`).
 - **Non-destructive.** Your own `AGENTS.md` / `CLAUDE.md` content outside the
   `<!-- Next-Move-Theory-Rules:start … end -->` markers is preserved — the

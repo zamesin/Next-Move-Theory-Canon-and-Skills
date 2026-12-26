@@ -7,11 +7,11 @@ version is available. To update to the latest at any time, run from your project
 root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
 ```
 
 or use the `/nmt-update` skill (Codex: `$nmt-update`). Windows (PowerShell):
-`irm https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex`.
+`irm https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.ps1 | iex`.
 
 ## Versioning
 

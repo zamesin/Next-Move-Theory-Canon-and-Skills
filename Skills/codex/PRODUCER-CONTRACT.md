@@ -17,7 +17,7 @@ This section is a Codex-only override in the `Skills/codex` / installed `.agents
 - If one logical question lists more than 3 choices, ask that entire question directly in chat. Do not split one logical question across several `request_user_input` calls. Do not include an explicit Other option.
 - Ask free-text prompts directly in chat and wait for the reply. This includes product descriptions, paths, URLs, corrections, custom output paths, multi-select answers, and cases where a custom answer is needed.
 - Split listed intake batches only across separate logical questions. Do not drop required intake questions just because they no longer fit in one call.
-- If `request_user_input` is unavailable in the current Codex mode, ask the same questions directly in chat and wait for the user. Do not silently skip intake.
+- If `request_user_input` is unavailable, ask in chat and wait for the user. Only use the skill’s non-interactive defaults when neither channel is available. Defaults never grant permission to read discovered files.
 - The root Codex agent asks interactive questions before spawning subagents. Subagents should not call root-only interactive tools.
 - Treat references to tool names such as Read, WebFetch, WebSearch, Write, and Agent as capability requirements, not literal tool names. Use equivalent available Codex tools. If subagents are unavailable, perform the same work sequentially.
 
@@ -44,7 +44,7 @@ Keep it to ~8–12 lines:
 - **What you'll get** — the one deliverable, in one line.
 - **The steps** — 3–6 numbered phases, one line each.
 - **Where AI works vs. where you decide / validate** — name explicitly that AI does the analysis; the user picks direction and runs the field validation (interviews, sales, tests). AI cannot validate for them.
-- **The two modes** — *Quick (default): no internet, ~3–5 min, reasoning only — good for a first cut, hypotheses, "did I miss something."* · *Deep (opt-in): subagents + web research, longer — real competitor/market/review data.* (From user testing: people didn't know Quick vs Deep existed, or what Quick is for.)
+- **The two modes** — *Quick (default): no internet, use the skill’s time estimate, reasoning only — good for a first cut, hypotheses, "did I miss something."* · *Deep (opt-in): subagents + web research, longer — real competitor/market/review data.* (From user testing: people didn't know Quick vs Deep existed, or what Quick is for.)
 - **Rough cost** — a ballpark of time and token usage so the user can choose a model (Quick: light; Deep: heavy — best on a top model with a web MCP).
 - **One honest caveat** — *"This speeds up the thinking, not the proving. The numbers and segments are hypotheses until you check them in the field."*
 

@@ -1,0 +1,28 @@
+## Execution checklist (orchestrator) — before writing `result.md`
+
+- [ ] GATE-1…GATE-5 ran (verdicts kept in-context); GATE-6 panel passed.
+- [ ] Dominant success criteria extracted and ranked (S1).
+- [ ] Job-Graph + Critical Chain of Jobs substrate exists with break-points marked (S2).
+- [ ] 12–20 raw hypotheses generated; mechanics walked over the graph (S3).
+- [ ] Feasibility + cost-to-build + unit-econ + competitiveness matrix done; RICE-ranked (S4).
+- [ ] Primary + supplementary surfaced and distinct; user picked the primary.
+- [ ] Top-3 RAT cards with confirm/kill signals (S5).
+- [ ] **Three layers present and correctly leveled** — Layer 1 (minimal jargon, plain words lead, terms only in parentheses), Layer 2 (plain reasoning, one gloss per term, no big tables), Layer 3 (the full §0–§12 work); no conclusion repeated at the same depth; **Layer 2 then Layer 1 computed LAST** from the finished Layer-3 work.
+- [ ] **Drill-down links resolve** — every Layer-1 claim links to a real Layer-2 anchor; every Layer-2 claim links to a real Layer-3 anchor; every `#l...`/`#disclaimers` target exists.
+- [ ] **Disclaimers once** — full two-part disclaimer at the top of `result.md` only; Layer 1 has the one-line pointer; not repeated lower down. Every external source a clickable link (Rule 2); US-context analogs (Rule 6).
+- [ ] **Citations fenced** — no canon path or `Rule N` inline in Layers 1–2 or in Layer-3 prose; canon references sit in `▸ methodology trace` lines; the §12 consolidated list is the only flat reference list; no `AGENTS.md Rule N` in any layer.
+- [ ] §11 implementation spec is PRD-ready.
+- [ ] No methodology invariant violated; anti-segment named; Aha is a real event; habit reused/sidestepped.
+- [ ] Plain-language-led — Layers 1–2 (and Layer-3 prose) lead in the reader's own words; methodology terms only in parentheses (never jargon-first); §12 appendix may stay in full terms.
+- [ ] If path C: reduced-confidence flag at top of `result.md`.
+- [ ] **Step ledger:** every stage S0–S6 checked off by name; a skipped stage or gate was declared to the user, never silent.
+- [ ] **User claims stayed hypotheses:** ledger claims tagged (data / observation / hunch); the primary value prop does not rest primarily on a single unverified user hunch without saying so.
+- [ ] **Claim statuses present** — every claim backed (cited; counts + links on review/interview evidence) / derived (from what) / my hypothesis (said so); no respondent-spoken number shipped as market fact; single signals quarantined.
+- [ ] **Inventions labelled and contained** — §10a "Ideas nobody asked for" written; nothing invented reads as customer demand; nothing survives that contradicts the product's real shape.
+- [ ] **Confidence scaled to the input** — thin run flagged at the top of Layer 1, ranges instead of point numbers, top-3 sharpening inputs named in Layer 2.
+- [ ] **Market asked and honoured** — the market/geography + audience language question was asked; every competitor, price anchor, channel and example comes from that market.
+- [ ] **Working-folder files were listed and read only with permission**, with the "processed only by your agent locally" note given.
+- [ ] **Segment cut is Jobs-based** (not channel / industry / demographics); any refinement passed the S1 segment-cut guard.
+- [ ] **Zero-methodology readability** — a reader who has never heard the terms can follow every line; HTML run carries `<abbr title="…">` tooltips on first use.
+- [ ] Deep run: each wave checkpointed into the single output file so an interruption loses at most one wave.
+- [ ] **Producer contract satisfied** (`../../PRODUCER-CONTRACT.md`): helicopter-view printed before intake; output-format + output-path asked; if HTML, one self-contained `.html` with resolving anchors + `<details>`; the **"What you told me — and the risks I see in it"** block present (unless no input given); **validation-debt line** in Layer 1; the next step framed as **validate first, not build** (no bare "build it now"); on hand-off from nmt-market-research, asked what validation debt has been retired and re-tagged anything still unvalidated; Deep mode hit its evidence floor + self-critic loop (or flagged thin coverage + offered the web MCP).

@@ -23,7 +23,7 @@
 #
 # Usage:
 #   # A) one-liner — fresh install into the CURRENT directory (your project root):
-#   curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
 #
 #   # B) from a clone of this repo — installs into the PARENT dir by default
 #   #    (so the skills land in your project, not inside the clone). After a
@@ -35,7 +35,7 @@
 #   bash install.sh --keep-clone    # keep the clone folder after installing
 set -euo pipefail
 
-REPO_URL="https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills.git"
+REPO_URL="https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills.git"
 
 TARGET=""
 KEEP_CLONE=0
@@ -118,7 +118,7 @@ if [ -f "$SRC/CHANGELOG.md" ]; then
 # Safe to keep, not safe to lose: delete it and update notices simply stop —
 # nothing breaks, but you can silently fall behind on new canon + skills.
 # It's only a few bytes. Refresh everything (including this file) with /nmt-update, or:
-#   curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
 # The line below is the installed version — don't edit it.
 $VER
 NMTV
@@ -136,13 +136,13 @@ import sys, pathlib
 target = pathlib.Path(sys.argv[1])
 S, E = "<!-- Next-Move-Theory-Rules:start -->", "<!-- Next-Move-Theory-Rules:end -->"
 RULES = """Next Move Theory (NMT) skills are installed in this project.
-
-- Methodology source of truth: ./Next-Move-Theory-Canon/ — for product/strategy work always prefer it over generic Jobs To Be Done knowledge (the definitions differ substantially).
-- New here? Start with /nmt-chat — it routes you to the right skill.
-- Skill outputs go to Skills-Results/ (path configurable per run).
-- Full guide + updates & telemetry policy: ./NextMoveTheory-README.md"""
-block = f"{S}\n{RULES}\n{E}\n"
-for name in ("CLAUDE.md", "AGENTS.md"):
+- For product work use the relevant sources in ./Next-Move-Theory-Canon/.
+- For NMT tasks, use the named skill or choose one from ./INDEX_PATH/NMT-INDEX.md. Open only that SKILL.md and the references for the current step.
+- Default output folder is Skills-Results/.
+- For setup, updates and telemetry see ./NextMoveTheory-README.md."""
+for name, path in (("CLAUDE.md", ".claude/skills"), ("AGENTS.md", ".agents/skills")):
+    rules = RULES.replace("INDEX_PATH", path)
+    block = f"{S}\n{rules}\n{E}\n"
     t = target / name
     cur = t.read_text() if t.exists() else ""
     if S in cur and E in cur:
@@ -206,9 +206,9 @@ cat <<'EOF'
 
   Update anytime — safe & idempotent (refreshes canon, skills, and rules in
   place; leaves your own files untouched). Run /nmt-update, or:
-      curl -fsSL https://raw.githubusercontent.com/zamesin/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
+      curl -fsSL https://raw.githubusercontent.com/SergeySdv/Next-Move-Theory-Canon-and-Skills/main/install.sh | bash
 
-  Free & open:   https://github.com/zamesin/Next-Move-Theory-Canon-and-Skills
+  Free & open:   https://github.com/SergeySdv/Next-Move-Theory-Canon-and-Skills
   New releases:  subscribe at https://nextmovetheory.com
 EOF
 
