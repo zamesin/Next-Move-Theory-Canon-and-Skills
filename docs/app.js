@@ -208,15 +208,3 @@ $('allow').addEventListener('click', async () => {
     say('Камера разрешена. Теперь выбери видео.');
   } catch (e) { fail('Камера не включилась')(e); }
 });
-
-// Плейлист: ссылка из Spotify («Поделиться» → «Скопировать ссылку»), запоминается на этом устройстве
-function setPlaylist(value) {
-  const url = value.trim();
-  const valid = url.startsWith('https://open.spotify.com/');
-  $('music').hidden = !valid;
-  if (valid) $('music').href = url;
-  try { if (valid || !url) localStorage.setItem('playlist', url); } catch {}
-}
-$('playlist').addEventListener('input', e => setPlaylist(e.target.value));
-try { $('playlist').value = localStorage.getItem('playlist') ?? ''; } catch {}
-setPlaylist($('playlist').value);
