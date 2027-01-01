@@ -38,7 +38,13 @@ const once = (el, event) => new Promise((resolve, reject) => {
   el.addEventListener('error', done(() => reject(new Error('этот формат видео не открывается'))), { once: true });
 });
 
+function videoState(done) {
+  $('pick').classList.toggle('done', done);
+  $('pickText').textContent = done ? '✓ Видео загружено · заменить' : '2. Выбрать видео';
+}
+
 async function analyse(file) {
+  videoState(false);
   $('start').hidden = true;
   say('Загружаю модель…');
   const model = await landmarker();
@@ -71,6 +77,7 @@ async function analyse(file) {
   ref.maxSeconds = Math.max(12, (refTempo ?? 0) * 3);
   video.currentTime = 0;
   say(ref.isHold ? 'Готово: это удержание позы.' : 'Готово: буду считать повторы.');
+  videoState(true);
   $('start').hidden = false;
 }
 

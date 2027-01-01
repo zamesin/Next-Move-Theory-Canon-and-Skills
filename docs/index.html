@@ -14,7 +14,9 @@
   button, label.btn { font-family: inherit; font-size: 18px; font-weight: 600; line-height: 1; padding: 18px; border: 0; border-radius: 14px;
                       background: #c8f560; color: #101012; text-align: center; cursor: pointer; }
   button.secondary { background: #ffffff26; color: #fff; }
+  label.btn.done,
   button.secondary.done { background: transparent; box-shadow: inset 0 0 0 2px #1ed760; color: #1ed760; cursor: default; }
+  label.btn.done { cursor: pointer; }
   input[type=file] { display: none; }
   a.btn { font-weight: 600; padding: 18px; border-radius: 14px; background: #1ed760; color: #101012; text-align: center; text-decoration: none; }
   [hidden] { display: none !important; }
@@ -43,7 +45,7 @@
   <h1>Тренер</h1>
   <p>Выбери видео с упражнением, поставь телефон так, чтобы тебя было видно целиком, и повторяй.</p>
   <button class="secondary" id="allow">1. Разрешить камеру</button>
-  <label class="btn">2. Выбрать видео<input id="file" type="file" accept="video/*"></label>
+  <label class="btn" id="pick"><span id="pickText">2. Выбрать видео</span><input id="file" type="file" accept="video/*"></label>
   <button id="start" hidden>3. Начать</button>
   <p id="status" role="status"></p>
   <a class="btn" target="_blank" rel="noopener" href="https://open.spotify.com/playlist/3F2YGnqNLcpF3hKcSqkCMd">♫ Музыка для тренировки</a>
