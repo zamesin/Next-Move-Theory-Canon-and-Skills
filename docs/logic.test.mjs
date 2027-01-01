@@ -89,3 +89,44 @@ test('разбор удержания позы', () => {
   train(coach, Array(31).fill(frame({ knee: 90, hip: 90 })).concat(Array(20).fill(frame({ knee: 160, hip: 90 }))));
   assert.match(report(coach).title, /^Верно [34] из 5 с$/);
 });
+
+const standing = o => ({ ...frame(o), trunk: 5 });
+const sitUps = n => squats(n).map(f => ({ ...f, trunk: 5 + (175 - f.kneeL) / 95 * 40 }));
+const attempt = frames => { const c = new Coach(buildReference(sitUps(3))); train(c, frames); return c; };
+
+test('лёг отдохнуть — не повтор', () => {
+  const lying = { ...frame({ knee: 90, hip: 100 }), trunk: 90 };
+  const c = attempt([...Array(5).fill(standing()), ...Array(40).fill(lying), ...Array(10).fill(standing())]);
+  assert.equal(c.reps, 0);
+  assert.equal(c.partial, 0);
+});
+
+test('присед с потягиванием рук — не повтор', () => {
+  const c = attempt(sitUps(2).map(f => f.kneeL < 165 ? { ...f, shoulderL: 170, shoulderR: 170, elbowL: 70, elbowR: 70 } : f));
+  assert.equal(c.reps, 0);
+  assert.ok(c.rejected >= 1);
+});
+
+test('согнул только колени — не повтор', () => {
+  const c = attempt(sitUps(2).map(f => ({ ...f, hipL: 175, hipR: 175, trunk: 5 })));
+  assert.equal(c.reps, 0);
+});
+
+test('долгая пауза внизу — не повтор, следующие считаются', () => {
+  const down = sitUps(1)[15];
+  const c = attempt([...sitUps(1).slice(0, 15), ...Array(200).fill(down), ...sitUps(1).slice(15), ...sitUps(2)]);
+  assert.equal(c.reps, 2);
+  assert.equal(c.rejected, 1);
+  assert.match(JSON.stringify(report(c).sections), /Другие движения/);
+});
+
+test('обычные повторы с наклоном корпуса считаются', () => {
+  const c = attempt(sitUps(4));
+  assert.equal(c.reps, 4);
+  assert.equal(c.rejected, 0);
+});
+
+test('удержание: лежать вместо стоять не засчитывается', () => {
+  const c = new Coach(buildReference(Array(40).fill(standing())));
+  assert.equal(c.update({ ...frame(), trunk: 88 }).ok, false);
+});

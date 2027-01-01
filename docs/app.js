@@ -1,4 +1,4 @@
-import { frameAngles, mirror, buildReference, Coach, report } from './logic.js';
+import { frameAngles, mirror, buildReference, distance, Coach, report } from './logic.js';
 
 // На странице Claude внешние запросы запрещены, поэтому MediaPipe и модель лежат рядом с приложением
 const HOSTED = Boolean(window.claude);
@@ -63,9 +63,12 @@ async function analyse(file) {
   ref = buildReference(frames);
   if (!ref) throw new Error('не вижу человека целиком — попробуй другое видео');
   refFrames = frames;
+  ref.maxSeconds = Infinity;
   const sample = new Coach(ref);
   frames.forEach((f, i) => sample.update(f, i / FPS));
   refTempo = sample.history.length ? sample.history.reduce((a, r) => a + r.seconds, 0) / sample.history.length : null;
+  // Дольше трёх повторов образца (но не меньше 12 с) — это уже не повтор, а отдых
+  ref.maxSeconds = Math.max(12, (refTempo ?? 0) * 3);
   video.currentTime = 0;
   say(ref.isHold ? 'Готово: это удержание позы.' : 'Готово: буду считать повторы.');
   $('start').hidden = false;
@@ -133,7 +136,7 @@ async function train() {
     draw(r.landmarks[0]);
     if (!r.landmarks[0]) { $('cue').textContent = 'Встань в кадр целиком'; return; }
     const frame = frameAngles(r.worldLandmarks[0], r.landmarks[0]);
-    directError += distance(frame); mirrorError += distance(mirror(frame));
+    directError += distance(frame, refFrames); mirrorError += distance(mirror(frame), refFrames);
     const results = coaches.map(x => x.c.update(x.flip ? mirror(frame) : frame, now / 1000));
     const pick = mirrorError < directError ? 1 : 0;
     coach = coaches[pick];
@@ -148,7 +151,10 @@ async function train() {
       if (bad && now - badSince > 1000 && now - spoken > 4000) { speak(bad); spoken = now; }
     } else {
       $('count').textContent = coach.c.reps;
-      if (res.rep) {
+      if (res.rejected) {
+        $('cue').textContent = res.cue;
+        speak('Не считаю');
+      } else if (res.rep) {
         $('cue').textContent = res.cue;
         speak(res.ok ? String(coach.c.reps) : res.cue);
       } else if (res.cue) $('cue').textContent = res.cue;
@@ -157,17 +163,6 @@ async function train() {
   $('count').textContent = ref.isHold ? '0с' : '0';
   $('cue').textContent = 'Повторяй за видео';
   loop();
-}
-
-// Расстояние от позы до ближайшего кадра эталона
-function distance(frame) {
-  let best = Infinity;
-  for (const f of refFrames) {
-    let sum = 0, n = 0;
-    for (const key in f) if (f[key] != null && frame[key] != null) { sum += Math.abs(f[key] - frame[key]); n++; }
-    if (n) best = Math.min(best, sum / n);
-  }
-  return Number.isFinite(best) ? best : 0;
 }
 
 function stop() {

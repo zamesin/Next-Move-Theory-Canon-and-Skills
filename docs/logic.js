@@ -13,6 +13,13 @@ const MIN_VIS = 0.5;
 const MOVING = 35;   // размах (градусы), с которого сустав считается рабочим
 const SHORT = 20;    // на сколько можно не дойти до крайней точки
 const STATIC = 35;   // допустимое отклонение неподвижного сустава
+// Границы «это вообще другое движение», а не ошибка техники
+const POSE_OFF = 30;  // средняя разница суставов с ближайшим кадром образца
+const TRUNK_OFF = 35; // наклон корпуса вне того, что бывает в образце
+const JOINT_OFF = 55; // неподвижный в образце сустав ушёл слишком далеко
+const OFF_SHARE = 0.25; // доля чужих поз, после которой повтор не засчитывается
+const FOLLOW = 0.35;  // каждый рабочий сустав должен пройти хотя бы эту часть амплитуды
+const OTHER = 'Это не то движение';
 
 export function angle(a, b, c) {
   const u = [a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)];
@@ -30,12 +37,19 @@ export function frameAngles(world, screen) {
     const visible = [a, b, c].every(i => (screen[i].visibility ?? 1) >= MIN_VIS);
     out[name] = visible ? angle(world[a], world[b], world[c]) : null;
   }
+  // Наклон корпуса от вертикали: без него «стою» и «лежу» имеют одинаковые углы в суставах
+  const torso = [11, 12, 23, 24];
+  if (torso.every(i => (screen[i].visibility ?? 1) >= MIN_VIS)) {
+    const mid = (a, b) => ({ x: (world[a].x + world[b].x) / 2, y: (world[a].y + world[b].y) / 2, z: ((world[a].z || 0) + (world[b].z || 0)) / 2 });
+    const hips = mid(23, 24);
+    out.trunk = angle(mid(11, 12), hips, { x: hips.x, y: hips.y - 1, z: hips.z });
+  } else out.trunk = null;
   return out;
 }
 
 // Пользователь может повторять «как в зеркале» — тогда лево и право меняются местами.
 export function mirror(frame) {
-  const out = {};
+  const out = { trunk: frame.trunk };
   for (const [name] of JOINTS) {
     out[name] = frame[name.slice(0, -1) + (name.endsWith('L') ? 'R' : 'L')];
   }
@@ -69,6 +83,17 @@ function isAlternating(frames, type) {
   return cov / Math.sqrt(vl * vr || 1) < -0.2;
 }
 
+// Разница позы с ближайшим кадром образца, градусы
+export function distance(frame, frames) {
+  let best = Infinity;
+  for (const f of frames) {
+    let sum = 0, n = 0;
+    for (const key in f) if (f[key] != null && frame[key] != null) { sum += Math.abs(f[key] - frame[key]); n++; }
+    if (n) best = Math.min(best, sum / n);
+  }
+  return Number.isFinite(best) ? best : 0;
+}
+
 export function buildReference(frames) {
   const joints = {};
   for (const type of TYPES) {
@@ -85,7 +110,9 @@ export function buildReference(frames) {
   const names = Object.keys(joints);
   if (!names.length) return null;
   const main = names.reduce((a, b) => (joints[b].range > joints[a].range ? b : a));
-  return { joints, main, isHold: joints[main].range < MOVING };
+  const tilt = present(frames.map(f => f.trunk));
+  const trunk = tilt.length ? { lo: quantile(tilt, 0.02), hi: quantile(tilt, 0.98) } : null;
+  return { joints, main, trunk, frames, maxSeconds: 12, isHold: joints[main].range < MOVING };
 }
 
 const CUES = {
@@ -101,6 +128,8 @@ export class Coach {
     this.reps = 0;
     this.history = [];   // разобранные повторы
     this.partial = 0;    // недоделанные: начал движение, но не дошёл и до половины
+    this.rejected = 0;   // другие движения: не засчитаны
+    this.blocked = false; // ждём возврата в исходное положение
     this.time = { total: 0, ok: 0, errors: {} }; // для удержания позы
     this.started = null;
     this.peak = 0;
@@ -110,7 +139,33 @@ export class Coach {
     this.working = false;
   }
 
-  resetRep() { this.seen = {}; }
+  resetRep() { this.seen = {}; this.total = 0; this.off = 0; }
+
+  // Поза не из образца: другой наклон корпуса, «чужие» суставы или ничего похожего
+  foreign(frame, values) {
+    const { trunk, joints, frames } = this.ref;
+    if (trunk && frame.trunk != null && (frame.trunk < trunk.lo - TRUNK_OFF || frame.trunk > trunk.hi + TRUNK_OFF)) return true;
+    for (const [type, j] of Object.entries(joints)) {
+      if (j.range < MOVING && values[type] != null && Math.abs(values[type] - j.mid) > JOINT_OFF) return true;
+    }
+    return distance(frame, frames) > POSE_OFF;
+  }
+
+  // Похоже ли завершённое движение на повтор из образца
+  sameMovement(seconds) {
+    if (seconds > this.ref.maxSeconds || this.off > this.total * OFF_SHARE) return false;
+    return Object.entries(this.ref.joints).every(([type, j]) => {
+      const s = this.seen[type];
+      return j.range < MOVING * 1.5 || !s || s.max - s.min >= j.range * FOLLOW;
+    });
+  }
+
+  reject() {
+    this.rejected++;
+    this.working = false; this.started = null; this.peak = 0;
+    this.resetRep();
+    return { cue: OTHER + ', не считаю', rep: false, rejected: true };
+  }
 
   // Возвращает { cue, rep, ok } на каждый кадр камеры; now — время в секундах
   update(frame, now = 0) {
@@ -124,7 +179,7 @@ export class Coach {
       values[type] = this.smooth[type] = prev == null ? raw : prev * 0.5 + raw * 0.5;
     }
     if (this.ref.isHold) {
-      const res = this.hold(values);
+      const res = this.foreign(frame, values) ? { cue: OTHER, rep: false, ok: false } : this.hold(values);
       if (Object.keys(values).length) {
         this.time.total += dt;
         if (res.ok) this.time.ok += dt;
@@ -139,25 +194,41 @@ export class Coach {
     // 0 — исходное положение, 1 — крайняя точка эталона
     const travel = (main.restHigh ? main.hi - v : v - main.lo) / main.range;
 
+    if (this.blocked) {
+      if (travel >= 0.25) return { cue: null, rep: false };
+      this.blocked = false;
+    }
+    // В покое накопленное сбрасываем: повтор начинается с последнего кадра исходного положения
+    const resting = !this.working && travel <= 0.25;
+    const ended = resting && this.started != null; // короткое движение закончилось
+    if (resting && !ended) this.resetRep();
+
     for (const [type, x] of Object.entries(values)) {
       const s = this.seen[type] ??= { min: x, max: x, sum: 0, n: 0 };
       s.min = Math.min(s.min, x); s.max = Math.max(s.max, x); s.sum += x; s.n++;
     }
-    if (travel > 0.25) { this.started ??= now; this.peak = Math.max(this.peak, travel); }
-    else if (!this.working && this.started != null) {
-      if (this.peak > 0.35) this.partial++;
+    if (travel > 0.25) {
+      this.started ??= now;
+      this.peak = Math.max(this.peak, travel);
+      this.total++;
+      if (this.foreign(frame, values)) this.off++;
+      if (now - this.started > this.ref.maxSeconds) { this.blocked = true; return this.reject(); }
+    }
+    if (ended) {
+      if (this.peak > 0.35 && this.off <= this.total * OFF_SHARE) this.partial++;
       this.started = null; this.peak = 0;
     }
     if (!this.working && travel > 0.5) this.working = true;
     else if (this.working && travel < 0.25) {
+      const seconds = now - this.started;
+      if (!this.sameMovement(seconds)) return this.reject();
       this.working = false;
       this.reps++;
       const errors = this.judge();
-      const cue = errors[0] ?? null;
-      this.history.push({ errors, seconds: now - this.started, joints: this.seen });
+      this.history.push({ errors, seconds, joints: this.seen });
       this.started = null; this.peak = 0;
       this.resetRep();
-      return { cue: cue ?? 'Отлично', rep: true, ok: !cue };
+      return { cue: errors[0] ?? 'Отлично', rep: true, ok: !errors.length };
     }
     return { cue: null, rep: false };
   }
@@ -211,7 +282,9 @@ export function report(coach, refTempo) {
     return { title: `Верно ${Math.round(time.ok)} из ${Math.round(time.total)} с`, sections };
   }
 
+  const other = coach.rejected ? [`Другие движения: ${times(coach.rejected)}`] : [];
   if (!history.length) {
+    add('Не засчитано', other);
     add('Почему', [partial ? `Движение ${times(partial)} не дошло и до половины амплитуды образца.`
       : 'Полных повторов не было. Проверь, что тебя видно целиком.']);
     return { title: 'Повторов нет', sections };
@@ -222,7 +295,7 @@ export function report(coach, refTempo) {
   history.forEach((r, i) => r.errors.forEach(e => (counts[e] ??= []).push(i + 1)));
   add('Что поправить', Object.entries(counts).sort((a, b) => b[1].length - a[1].length).slice(0, 3)
     .map(([cue, reps]) => `${cue} — повторы ${reps.join(', ')}`));
-  if (partial) add('Не засчитано', [`Слишком короткое движение: ${times(partial)}`]);
+  add('Не засчитано', [...(partial ? [`Слишком короткое движение: ${times(partial)}`] : []), ...other]);
 
   const compare = [];
   for (const [type, j] of Object.entries(ref.joints)) {
