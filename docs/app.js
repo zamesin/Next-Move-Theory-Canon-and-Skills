@@ -205,6 +205,15 @@ $('allow').addEventListener('click', async () => {
   try {
     const test = await navigator.mediaDevices.getUserMedia({ video: true });
     test.getTracks().forEach(t => t.stop());
-    say('Камера разрешена. Теперь выбери видео.');
+    cameraReady();
+    say('Теперь выбери видео.');
   } catch (e) { fail('Камера не включилась')(e); }
 });
+
+function cameraReady() {
+  $('allow').textContent = '✓ Камера подключена';
+  $('allow').classList.add('done');
+  $('allow').disabled = true;
+}
+// Если разрешение уже выдано раньше, показываем это сразу (не все браузеры умеют отвечать)
+navigator.permissions?.query({ name: 'camera' }).then(p => { if (p.state === 'granted') cameraReady(); }).catch(() => {});
