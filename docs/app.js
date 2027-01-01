@@ -81,21 +81,45 @@ async function analyse(file) {
   $('start').hidden = false;
 }
 
-// Фразы не перебивают друг друга: пока говорим одну, новую пропускаем (на экране она всё равно видна)
-let speaking = null;
+// Голос: системный (из телефона) или голос Claude, если эта страница может им говорить
+let speaking = null, claudeVoice = null, voiceChosen = '';
+try { voiceChosen = localStorage.getItem('voice') ?? ''; } catch {}
+
+function fillVoices() {
+  const quality = v => (/premium|премиум/i.test(v.name + v.voiceURI) ? 2 : /enhanced|улучш|siri/i.test(v.name + v.voiceURI) ? 1 : 0);
+  const system = (window.speechSynthesis?.getVoices() ?? [])
+    .filter(v => v.lang.toLowerCase().startsWith('ru')).sort((a, b) => quality(b) - quality(a));
+  const options = system.map(v => new Option(v.name, v.voiceURI));
+  if (!options.length) options.push(new Option('Голос телефона', ''));
+  if (claudeVoice) options.push(new Option('Голос Claude', 'claude'));
+  $('voice').replaceChildren(...options);
+  if (options.some(o => o.value === voiceChosen)) $('voice').value = voiceChosen;
+}
+
 function hush() {
   speaking = null;
   window.speechSynthesis?.cancel();
+  claudeVoice?.stop().catch(() => {});
 }
+
+// Фразы не перебивают друг друга: пока говорим одну, новую пропускаем (на экране она всё равно видна)
 function speak(text, interrupt = false) {
-  if (!sound || !('speechSynthesis' in window)) return false;
+  const useClaude = claudeVoice && $('voice').value === 'claude';
+  if (!sound || (!useClaude && !('speechSynthesis' in window))) return false;
   if (interrupt) hush();
   // Ограничение по времени — на случай, если браузер не сообщит о конце фразы
   if (speaking && performance.now() < speaking.until) return false;
-  const u = new SpeechSynthesisUtterance(text);
+  const mine = speaking = { until: performance.now() + 2500 + text.length * 120 };
+  const done = () => { if (speaking === mine) speaking = null; };
+  if (useClaude) {
+    claudeVoice.speak(text, { language: 'ru' }).then(done, e => { console.warn(e); done(); });
+    return true;
+  }
+  const u = mine.u = new SpeechSynthesisUtterance(text);
   u.lang = 'ru-RU';
-  const mine = speaking = { u, until: performance.now() + 1500 + text.length * 120 };
-  u.onend = u.onerror = () => { if (speaking === mine) speaking = null; };
+  const voice = window.speechSynthesis.getVoices().find(v => v.voiceURI === $('voice').value);
+  if (voice) u.voice = voice;
+  u.onend = u.onerror = done;
   speechSynthesis.speak(u);
   return true;
 }
@@ -245,3 +269,21 @@ function cameraReady() {
 }
 // Если разрешение уже выдано раньше, показываем это сразу (не все браузеры умеют отвечать)
 navigator.permissions?.query({ name: 'camera' }).then(p => { if (p.state === 'granted') cameraReady(); }).catch(() => {});
+
+fillVoices();
+window.speechSynthesis?.addEventListener('voiceschanged', fillVoices);
+window.claude?.use?.('tts').then(t => { claudeVoice = t; fillVoices(); }).catch(() => {});
+// В Safari звук голоса Claude включается кнопкой, которую рисует сама площадка
+function soundControl() {
+  if (!claudeVoice) return;
+  const on = $('voice').value === 'claude';
+  $('soundSlot').hidden = !on;
+  claudeVoice.soundButton?.(on ? $('soundSlot') : null)
+    .then(platform => { if (platform && on) say('Включи звук кнопкой внизу справа.'); }).catch(() => {});
+}
+$('voice').addEventListener('change', () => {
+  voiceChosen = $('voice').value;
+  try { localStorage.setItem('voice', voiceChosen); } catch {}
+  soundControl();
+});
+$('preview').addEventListener('click', () => { speak('Отлично! Садись глубже, полнее разгибай колени.', true); });
