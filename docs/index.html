@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Тренер</title>
+<meta name="claude:search" content="Тренер по упражнениям: выбираешь видео с образцом, включаешь камеру, и страница сравнивает твою позу с образцом, считает повторы и даёт голосовые подсказки. Тёмный экран под телефон.">
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { background: #101012; color: #fff; font: 17px/1.4 -apple-system, system-ui, sans-serif; }
@@ -35,8 +36,9 @@
 <main id="setup">
   <h1>Тренер</h1>
   <p>Выбери видео с упражнением, поставь телефон так, чтобы тебя было видно целиком, и повторяй.</p>
-  <label class="btn">Выбрать видео<input id="file" type="file" accept="video/*"></label>
-  <button id="start" hidden>Включить камеру</button>
+  <button class="secondary" id="allow">1. Разрешить камеру</button>
+  <label class="btn">2. Выбрать видео<input id="file" type="file" accept="video/*"></label>
+  <button id="start" hidden>3. Начать</button>
   <p id="status" role="status"></p>
 </main>
 

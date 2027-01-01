@@ -1,7 +1,13 @@
 import { frameAngles, mirror, buildReference, Coach } from './logic.js';
 
+// На странице Claude внешние запросы запрещены, поэтому MediaPipe и модель лежат рядом с приложением
+const HOSTED = Boolean(window.claude);
+const local = path => new URL(path, import.meta.url).href;
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const BUNDLE = HOSTED ? local('mp/vision_bundle.js') : CDN + '/vision_bundle.mjs';
+const WASM = HOSTED ? local('mp') : CDN + '/wasm';
+const MODEL = HOSTED ? local('mp/pose.bin')
+  : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 const MAX_SECONDS = 60, FPS = 10;
 
@@ -13,8 +19,8 @@ let stamp = 0;
 
 function landmarker() {
   return landmarkerPromise ??= (async () => {
-    const { PoseLandmarker, FilesetResolver } = await import(CDN + '/vision_bundle.mjs');
-    const files = await FilesetResolver.forVisionTasks(CDN + '/wasm');
+    const { PoseLandmarker, FilesetResolver } = await import(BUNDLE);
+    const files = await FilesetResolver.forVisionTasks(WASM);
     const create = delegate => PoseLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 1,
     });
@@ -171,7 +177,7 @@ function stop() {
 
 const fail = prefix => e => {
   console.error(e);
-  say(e.name === 'NotAllowedError' ? 'Нет доступа к камере. Разреши его в настройках Safari.' : `${prefix}: ${e.message}`);
+  say(e.name === 'NotAllowedError' ? 'Нет доступа к камере. Открой ссылку в Safari (не в приложении Claude) и разреши камеру.' : `${prefix}: ${e.message}`);
 };
 
 $('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) analyse(f).catch(fail('Не получилось')); e.target.value = ''; });
@@ -179,3 +185,12 @@ $('start').addEventListener('click', () => train().catch(fail('Камера не
 $('stop').addEventListener('click', stop);
 $('flip').addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; openCamera().catch(e => { stop(); fail('Камера не переключилась')(e); }); });
 $('sound').addEventListener('click', () => { sound = !sound; $('sound').textContent = 'Звук: ' + (sound ? 'вкл' : 'выкл'); if (!sound) speechSynthesis?.cancel(); });
+
+// Разрешение камеры на странице Claude перезагружает её, поэтому просим до выбора видео
+$('allow').addEventListener('click', async () => {
+  try {
+    const test = await navigator.mediaDevices.getUserMedia({ video: true });
+    test.getTracks().forEach(t => t.stop());
+    say('Камера разрешена. Теперь выбери видео.');
+  } catch (e) { fail('Камера не включилась')(e); }
+});
