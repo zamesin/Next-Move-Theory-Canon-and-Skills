@@ -17,6 +17,10 @@
   input[type=file] { display: none; }
   [hidden] { display: none !important; }
   #status { color: #b9b9c0; min-height: 1.4em; }
+  #report { justify-content: flex-start; }
+  #details h2 { font-size: 15px; color: #b9b9c0; margin: 18px 0 6px; font-weight: 600; }
+  #details ul { list-style: none; padding: 0; }
+  #details li { padding: 8px 0; border-bottom: 1px solid #ffffff1a; }
   #stage { position: fixed; inset: 0; background: #000; }
   #view { position: absolute; inset: 0; transform: scaleX(-1); }
   #view.back { transform: none; }
@@ -40,6 +44,13 @@
   <label class="btn">2. Выбрать видео<input id="file" type="file" accept="video/*"></label>
   <button id="start" hidden>3. Начать</button>
   <p id="status" role="status"></p>
+</main>
+
+<main id="report" hidden>
+  <h1 id="summary"></h1>
+  <div id="details"></div>
+  <button id="again">Ещё раз</button>
+  <button class="secondary" id="back">Другое видео</button>
 </main>
 
 <section id="stage" hidden>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JOINTS, angle, mirror, buildReference, Coach } from './logic.js';
+import { JOINTS, angle, mirror, buildReference, Coach, report } from './logic.js';
 
 const frame = ({ knee = 175, hip = 175, elbow = 170, shoulder = 20, kneeR } = {}) => ({
   elbowL: elbow, elbowR: elbow, shoulderL: shoulder, shoulderR: shoulder,
@@ -59,4 +59,33 @@ test('статичная поза: верная и неверная', () => {
 test('без видимых суставов эталона нет', () => {
   const empty = Object.fromEntries(JOINTS.map(([n]) => [n, null]));
   assert.equal(buildReference(Array(30).fill(empty)), null);
+});
+
+const train = (coach, frames) => frames.forEach((f, i) => coach.update(f, i / 10));
+
+test('разбор: ошибки по повторам, углы и темп', () => {
+  const coach = new Coach(buildReference(squats(3)));
+  train(coach, squats(2).concat(squats(1, 115)));
+  const r = report(coach, coach.history[0].seconds);
+  assert.equal(r.title, 'Повторов: 3, чистых: 2');
+  const text = JSON.stringify(r.sections);
+  assert.match(text, /глубже, сгибай колени — повторы 3/);
+  assert.match(text, /в образце/);
+  assert.match(text, /совпадает/);
+});
+
+test('разбор: неполные повторы', () => {
+  const coach = new Coach(buildReference(squats(3)));
+  // и колени, и таз проходят меньше половины амплитуды
+  train(coach, squats(2).map(f => Object.fromEntries(Object.entries(f).map(([k, v]) =>
+    [k, /knee|hip/.test(k) ? 175 - (175 - v) * 0.43 : v]))));
+  const r = report(coach, null);
+  assert.equal(r.title, 'Повторов нет');
+  assert.match(r.sections[0].lines[0], /2 раза/);
+});
+
+test('разбор удержания позы', () => {
+  const coach = new Coach(buildReference(Array(40).fill(frame({ knee: 90, hip: 90 }))));
+  train(coach, Array(31).fill(frame({ knee: 90, hip: 90 })).concat(Array(20).fill(frame({ knee: 160, hip: 90 }))));
+  assert.match(report(coach).title, /^Верно [34] из 5 с$/);
 });

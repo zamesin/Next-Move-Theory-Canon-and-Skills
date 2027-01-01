@@ -99,6 +99,12 @@ export class Coach {
   constructor(ref) {
     this.ref = ref;
     this.reps = 0;
+    this.history = [];   // разобранные повторы
+    this.partial = 0;    // недоделанные: начал движение, но не дошёл и до половины
+    this.time = { total: 0, ok: 0, errors: {} }; // для удержания позы
+    this.started = null;
+    this.peak = 0;
+    this.last = null;
     this.smooth = {};
     this.resetRep();
     this.working = false;
@@ -106,8 +112,10 @@ export class Coach {
 
   resetRep() { this.seen = {}; }
 
-  // Возвращает { cue, rep, ok } на каждый кадр камеры
-  update(frame) {
+  // Возвращает { cue, rep, ok } на каждый кадр камеры; now — время в секундах
+  update(frame, now = 0) {
+    const dt = this.last == null ? 0 : Math.min(now - this.last, 0.5);
+    this.last = now;
     const values = {};
     for (const [type, j] of Object.entries(this.ref.joints)) {
       const raw = signal(frame, type, j.alternating);
@@ -115,7 +123,15 @@ export class Coach {
       const prev = this.smooth[type];
       values[type] = this.smooth[type] = prev == null ? raw : prev * 0.5 + raw * 0.5;
     }
-    if (this.ref.isHold) return this.hold(values);
+    if (this.ref.isHold) {
+      const res = this.hold(values);
+      if (Object.keys(values).length) {
+        this.time.total += dt;
+        if (res.ok) this.time.ok += dt;
+        else this.time.errors[res.cue] = (this.time.errors[res.cue] ?? 0) + dt;
+      }
+      return res;
+    }
 
     const main = this.ref.joints[this.ref.main];
     const v = values[this.ref.main];
@@ -127,21 +143,29 @@ export class Coach {
       const s = this.seen[type] ??= { min: x, max: x, sum: 0, n: 0 };
       s.min = Math.min(s.min, x); s.max = Math.max(s.max, x); s.sum += x; s.n++;
     }
+    if (travel > 0.25) { this.started ??= now; this.peak = Math.max(this.peak, travel); }
+    else if (!this.working && this.started != null) {
+      if (this.peak > 0.35) this.partial++;
+      this.started = null; this.peak = 0;
+    }
     if (!this.working && travel > 0.5) this.working = true;
     else if (this.working && travel < 0.25) {
       this.working = false;
       this.reps++;
-      const cue = this.judge();
+      const errors = this.judge();
+      const cue = errors[0] ?? null;
+      this.history.push({ errors, seconds: now - this.started, joints: this.seen });
+      this.started = null; this.peak = 0;
       this.resetRep();
       return { cue: cue ?? 'Отлично', rep: true, ok: !cue };
     }
     return { cue: null, rep: false };
   }
 
-  // Самая большая ошибка за повтор или null
+  // Все ошибки за повтор, самая большая — первая
   judge() {
-    let worst = null;
-    const add = (excess, text) => { if (excess > 0 && (!worst || excess > worst.excess)) worst = { excess, text }; };
+    const found = [];
+    const add = (excess, text) => { if (excess > 0) found.push({ excess, text }); };
     for (const [type, j] of Object.entries(this.ref.joints)) {
       const s = this.seen[type];
       if (!s) continue;
@@ -152,7 +176,7 @@ export class Coach {
         add(Math.abs(s.sum / s.n - j.mid) - STATIC, CUES[type][2]);
       }
     }
-    return worst?.text ?? null;
+    return found.sort((a, b) => b.excess - a.excess).map(e => e.text);
   }
 
   hold(values) {
@@ -167,4 +191,54 @@ export class Coach {
     if (!Object.keys(values).length) return { cue: 'Отойди, чтобы тебя было видно целиком', rep: false };
     return { cue: worst?.text ?? null, rep: false, ok: !worst };
   }
+}
+
+const NAMES = { elbow: 'Локти', shoulder: 'Плечи', hip: 'Таз', knee: 'Колени' };
+const deg = x => Math.round(x) + '°';
+const times = n => n + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' раза' : ' раз');
+
+// Разбор тренировки: заголовок и разделы со строками текста.
+// refTempo — средняя длительность повтора в образце, секунды.
+export function report(coach, refTempo) {
+  const { ref, history, partial, time } = coach;
+  const sections = [];
+  const add = (title, lines) => { if (lines.length) sections.push({ title, lines }); };
+
+  if (ref.isHold) {
+    if (!time.total) return { title: 'Тебя не было видно', sections };
+    add('Что поправить', Object.entries(time.errors).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .filter(([, s]) => s >= 1).map(([cue, s]) => `${cue} — ${Math.round(s)} с`));
+    return { title: `Верно ${Math.round(time.ok)} из ${Math.round(time.total)} с`, sections };
+  }
+
+  if (!history.length) {
+    add('Почему', [partial ? `Движение ${times(partial)} не дошло и до половины амплитуды образца.`
+      : 'Полных повторов не было. Проверь, что тебя видно целиком.']);
+    return { title: 'Повторов нет', sections };
+  }
+  const clean = history.filter(r => !r.errors.length).length;
+
+  const counts = {};
+  history.forEach((r, i) => r.errors.forEach(e => (counts[e] ??= []).push(i + 1)));
+  add('Что поправить', Object.entries(counts).sort((a, b) => b[1].length - a[1].length).slice(0, 3)
+    .map(([cue, reps]) => `${cue} — повторы ${reps.join(', ')}`));
+  if (partial) add('Не засчитано', [`Слишком короткое движение: ${times(partial)}`]);
+
+  const compare = [];
+  for (const [type, j] of Object.entries(ref.joints)) {
+    if (j.range < MOVING) continue;
+    const seen = history.map(r => r.joints[type]).filter(Boolean);
+    if (!seen.length) continue;
+    compare.push(`${NAMES[type]}, сгибание: у тебя ${deg(mean(seen.map(x => x.min)))}, в образце ${deg(j.lo)}`);
+    compare.push(`${NAMES[type]}, разгибание: у тебя ${deg(mean(seen.map(x => x.max)))}, в образце ${deg(j.hi)}`);
+  }
+  add('Амплитуда (примерно)', compare);
+
+  const tempo = mean(history.map(r => r.seconds));
+  if (refTempo && tempo) {
+    const verdict = tempo < refTempo * 0.75 ? 'ты спешишь' : tempo > refTempo * 1.35 ? 'ты медленнее' : 'совпадает';
+    add('Темп', [`${tempo.toFixed(1)} с на повтор, в образце ${refTempo.toFixed(1)} с — ${verdict}`]);
+  }
+  add('По повторам', history.map((r, i) => `${i + 1}. ${r.errors[0] ?? 'чисто'}`));
+  return { title: `Повторов: ${history.length}, чистых: ${clean}`, sections };
 }

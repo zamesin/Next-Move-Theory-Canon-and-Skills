@@ -1,4 +1,4 @@
-import { frameAngles, mirror, buildReference, Coach } from './logic.js';
+import { frameAngles, mirror, buildReference, Coach, report } from './logic.js';
 
 // На странице Claude внешние запросы запрещены, поэтому MediaPipe и модель лежат рядом с приложением
 const HOSTED = Boolean(window.claude);
@@ -14,7 +14,7 @@ const MAX_SECONDS = 60, FPS = 10;
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
 
-let landmarkerPromise, ref, refFrames, coach, stream, facing = 'user', running = false, sound = true;
+let landmarkerPromise, ref, refFrames, refTempo, coach, stream, facing = 'user', running = false, sound = true;
 let stamp = 0;
 
 function landmarker() {
@@ -63,6 +63,9 @@ async function analyse(file) {
   ref = buildReference(frames);
   if (!ref) throw new Error('не вижу человека целиком — попробуй другое видео');
   refFrames = frames;
+  const sample = new Coach(ref);
+  frames.forEach((f, i) => sample.update(f, i / FPS));
+  refTempo = sample.history.length ? sample.history.reduce((a, r) => a + r.seconds, 0) / sample.history.length : null;
   video.currentTime = 0;
   say(ref.isHold ? 'Готово: это удержание позы.' : 'Готово: буду считать повторы.');
   $('start').hidden = false;
@@ -103,6 +106,7 @@ function draw(points) {
 }
 
 async function train() {
+  coach = null;
   // Первый вызов речи должен идти прямо из нажатия — так требует iOS
   speak('Начали');
   say('Включаю камеру…');
@@ -130,7 +134,7 @@ async function train() {
     if (!r.landmarks[0]) { $('cue').textContent = 'Встань в кадр целиком'; return; }
     const frame = frameAngles(r.worldLandmarks[0], r.landmarks[0]);
     directError += distance(frame); mirrorError += distance(mirror(frame));
-    const results = coaches.map(x => x.c.update(x.flip ? mirror(frame) : frame));
+    const results = coaches.map(x => x.c.update(x.flip ? mirror(frame) : frame, now / 1000));
     const pick = mirrorError < directError ? 1 : 0;
     coach = coaches[pick];
     const res = results[pick];
@@ -171,8 +175,21 @@ function stop() {
   stream?.getTracks().forEach(t => t.stop());
   $('ref').pause();
   speechSynthesis?.cancel();
-  $('stage').hidden = true; $('setup').hidden = false;
-  say(coach ? (ref.isHold ? 'Тренировка окончена.' : `Повторов: ${coach.c.reps}`) : '');
+  $('stage').hidden = true;
+  if (!coach) { $('setup').hidden = false; say(''); return; }
+  showReport(report(coach.c, refTempo));
+}
+
+function showReport({ title, sections }) {
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  $('summary').textContent = title;
+  $('details').replaceChildren(...sections.flatMap(s => {
+    const list = el('ul', '');
+    list.append(...s.lines.map(line => el('li', line)));
+    return [el('h2', s.title), list];
+  }));
+  $('report').hidden = false;
+  scrollTo(0, 0);
 }
 
 const fail = prefix => e => {
@@ -183,6 +200,8 @@ const fail = prefix => e => {
 $('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) analyse(f).catch(fail('Не получилось')); e.target.value = ''; });
 $('start').addEventListener('click', () => train().catch(fail('Камера не включилась')));
 $('stop').addEventListener('click', stop);
+$('again').addEventListener('click', () => { $('report').hidden = true; train().catch(e => { $('setup').hidden = false; fail('Камера не включилась')(e); }); });
+$('back').addEventListener('click', () => { $('report').hidden = true; $('setup').hidden = false; say(''); });
 $('flip').addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; openCamera().catch(e => { stop(); fail('Камера не переключилась')(e); }); });
 $('sound').addEventListener('click', () => { sound = !sound; $('sound').textContent = 'Звук: ' + (sound ? 'вкл' : 'выкл'); if (!sound) speechSynthesis?.cancel(); });
 
