@@ -81,12 +81,23 @@ async function analyse(file) {
   $('start').hidden = false;
 }
 
-function speak(text) {
-  if (!sound || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
+// Фразы не перебивают друг друга: пока говорим одну, новую пропускаем (на экране она всё равно видна)
+let speaking = null;
+function hush() {
+  speaking = null;
+  window.speechSynthesis?.cancel();
+}
+function speak(text, interrupt = false) {
+  if (!sound || !('speechSynthesis' in window)) return false;
+  if (interrupt) hush();
+  // Ограничение по времени — на случай, если браузер не сообщит о конце фразы
+  if (speaking && performance.now() < speaking.until) return false;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ru-RU';
+  const mine = speaking = { u, until: performance.now() + 1500 + text.length * 120 };
+  u.onend = u.onerror = () => { if (speaking === mine) speaking = null; };
   speechSynthesis.speak(u);
+  return true;
 }
 
 async function openCamera() {
@@ -118,7 +129,7 @@ function draw(points) {
 async function train() {
   coach = null;
   // Первый вызов речи должен идти прямо из нажатия — так требует iOS
-  speak('Начали');
+  speak('Встань в исходное положение', true);
   say('Включаю камеру…');
   const model = await landmarker();
   await openCamera();
@@ -129,6 +140,7 @@ async function train() {
   // Повторяет ли человек зеркально, решаем по первым кадрам: что ближе к эталону
   const coaches = [{ c: new Coach(ref), flip: false }, { c: new Coach(ref), flip: true }];
   coach = coaches[0];
+  let armed = false, saidCue = null, saidRep = 0, rejectedAt = -10000;
   let last = -1, held = 0, prev = performance.now(), bad = null, badSince = 0, spoken = 0;
   let directError = 0, mirrorError = 0;
   running = true;
@@ -143,6 +155,12 @@ async function train() {
     draw(r.landmarks[0]);
     if (!r.landmarks[0]) { $('cue').textContent = 'Встань в кадр целиком'; return; }
     const frame = frameAngles(r.worldLandmarks[0], r.landmarks[0]);
+    if (!armed) {
+      armed = coaches.map(x => x.c.arm(x.flip ? mirror(frame) : frame, now / 1000)).some(Boolean);
+      $('cue').textContent = armed ? 'Поехали!' : 'Встань в исходное положение, как в начале видео';
+      if (armed) { speak('Поехали', true); $('ref').currentTime = 0; }
+      return;
+    }
     directError += distance(frame, refFrames); mirrorError += distance(mirror(frame), refFrames);
     const results = coaches.map(x => x.c.update(x.flip ? mirror(frame) : frame, now / 1000));
     const pick = mirrorError < directError ? 1 : 0;
@@ -155,20 +173,23 @@ async function train() {
       // подсказка только если ошибка держится, и не чаще раза в 4 секунды
       if (res.cue !== bad) { bad = res.cue; badSince = now; }
       $('cue').textContent = res.cue ?? 'Держи так';
-      if (bad && now - badSince > 1000 && now - spoken > 4000) { speak(bad); spoken = now; }
+      if (bad && now - badSince > 1000 && now - spoken > 6000 && speak(bad)) spoken = now;
     } else {
       $('count').textContent = coach.c.reps;
       if (res.rejected) {
         $('cue').textContent = res.cue;
-        speak('Не считаю');
+        if (now - rejectedAt > 6000 && speak('Не считаю')) rejectedAt = now;
       } else if (res.rep) {
         $('cue').textContent = res.cue;
-        speak(res.ok ? String(coach.c.reps) : res.cue);
+        // Замечание вслух — только новое или раз в 4 повтора, иначе просто номер повтора
+        const n = coach.c.reps;
+        if (!res.ok && (res.cue !== saidCue || n - saidRep >= 4) && speak(res.cue)) { saidCue = res.cue; saidRep = n; }
+        else speak(String(n));
       } else if (res.cue) $('cue').textContent = res.cue;
     }
   };
   $('count').textContent = ref.isHold ? '0с' : '0';
-  $('cue').textContent = 'Повторяй за видео';
+  $('cue').textContent = 'Встань в исходное положение, как в начале видео';
   loop();
 }
 
@@ -176,7 +197,7 @@ function stop() {
   running = false;
   stream?.getTracks().forEach(t => t.stop());
   $('ref').pause();
-  speechSynthesis?.cancel();
+  hush();
   $('stage').hidden = true;
   if (!coach) { $('setup').hidden = false; say(''); return; }
   showReport(report(coach.c, refTempo));
@@ -205,7 +226,7 @@ $('stop').addEventListener('click', stop);
 $('again').addEventListener('click', () => { $('report').hidden = true; train().catch(e => { $('setup').hidden = false; fail('Камера не включилась')(e); }); });
 $('back').addEventListener('click', () => { $('report').hidden = true; $('setup').hidden = false; say(''); });
 $('flip').addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; openCamera().catch(e => { stop(); fail('Камера не переключилась')(e); }); });
-$('sound').addEventListener('click', () => { sound = !sound; $('sound').textContent = 'Звук: ' + (sound ? 'вкл' : 'выкл'); if (!sound) speechSynthesis?.cancel(); });
+$('sound').addEventListener('click', () => { sound = !sound; $('sound').textContent = 'Звук: ' + (sound ? 'вкл' : 'выкл'); if (!sound) hush(); });
 
 // Разрешение камеры на странице Claude перезагружает её, поэтому просим до выбора видео
 $('allow').addEventListener('click', async () => {

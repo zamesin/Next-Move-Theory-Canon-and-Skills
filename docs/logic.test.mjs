@@ -130,3 +130,14 @@ test('удержание: лежать вместо стоять не засчи
   const c = new Coach(buildReference(Array(40).fill(standing())));
   assert.equal(c.update({ ...frame(), trunk: 88 }).ok, false);
 });
+
+test('старт только после 1,5 с в исходном положении', () => {
+  const c = new Coach(buildReference(sitUps(3)));
+  const walking = { ...frame({ knee: 120, hip: 130 }), trunk: 20 };
+  assert.equal(c.arm(walking, 0), false);
+  assert.equal(c.arm(standing(), 1), false);
+  assert.equal(c.arm(standing(), 2), false);
+  assert.equal(c.arm(walking, 2.2), false); // отошёл — отсчёт заново
+  assert.equal(c.arm(standing(), 3), false);
+  assert.equal(c.arm(standing(), 4.6), true);
+});

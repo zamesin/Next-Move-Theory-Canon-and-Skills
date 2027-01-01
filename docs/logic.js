@@ -20,6 +20,7 @@ const JOINT_OFF = 55; // неподвижный в образце сустав �
 const OFF_SHARE = 0.25; // доля чужих поз, после которой повтор не засчитывается
 const FOLLOW = 0.35;  // каждый рабочий сустав должен пройти хотя бы эту часть амплитуды
 const OTHER = 'Это не то движение';
+const READY = 1.5;    // столько секунд нужно простоять в исходном положении перед стартом
 
 export function angle(a, b, c) {
   const u = [a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)];
@@ -137,6 +138,23 @@ export class Coach {
     this.smooth = {};
     this.resetRep();
     this.working = false;
+    this.readySince = null;
+  }
+
+  // Анализ начинается, только когда человек встал в исходное положение образца и замер там
+  arm(frame, now) {
+    const main = this.ref.joints[this.ref.main];
+    const values = {};
+    for (const [type, j] of Object.entries(this.ref.joints)) {
+      const v = signal(frame, type, j.alternating);
+      if (v != null) values[type] = v;
+    }
+    const v = values[this.ref.main];
+    const atStart = v != null && (this.ref.isHold
+      || (main.restHigh ? main.hi - v : v - main.lo) / main.range < 0.25);
+    if (!atStart || this.foreign(frame, values)) { this.readySince = null; return false; }
+    this.readySince ??= now;
+    return now - this.readySince >= READY;
   }
 
   resetRep() { this.seen = {}; this.total = 0; this.off = 0; }
